@@ -41,6 +41,7 @@ body.short #card{font-size:13px;line-height:1.3;max-width:460px;padding:8px 16px
 #dr{width:44px;height:44px;padding:0;right:16px;bottom:126px;background:#0006;color:#fff;border:1px solid #fff8}
 #msg{top:62px;font-size:13px;padding:3px 12px;background:#000a;border-radius:20px}
 #card{min-width:230px}#card p:empty{display:none}
+#wh{width:176px;height:176px;border-width:18px;left:14px;background:#0003}#wh:before{top:64px;height:12px}#wh:after{left:64px;right:64px;top:70px;height:70px}#wh i{left:60px;top:-18px;width:20px;height:18px}
 </style></head><body>
 <div id="hud"></div><div id="top"><button id="bT" aria-label="Tilt steering">📱</button><button id="bR">⟳</button><button id="bL">EN</button><button id="bC">📷</button><button id="bH">📯</button></div>
 <button id="bM">☰</button><div id="msg" hidden></div>
@@ -3784,7 +3785,7 @@ let c,run=false,view=0,msgT=0,t=0,weather=0;const K={};
 function say(s){$('msg').textContent=s;$('msg').hidden=false;msgT=2}
 function reset(){build(S.trip);weather=lv.w;c={t:M.round(lv.e/(9+M.min(S.trip,15)*.45)),over:0,ot:0,lean:0,jolt:0,st:0,roll:0,pitch:0,x:rx(2)+2,z:2,a:0,vx:0,vz:0,hp:100,cg:100,fu:100,heat:30};const sky=[0xd0d8e2,0x8a949a,0x0b1424][weather];sc.background=new THREE.Color(sky);sc.fog=new THREE.Fog([0x9dbcb6,0x8a949a,0x0b1424][weather],30,[260,130,100][weather]);hemi.intensity=[.8,.6,.22][weather];sun.intensity=[.8,.25,.08][weather];lamp.intensity=weather==2?2:0;rain.visible=weather==1;const tint=[0xffffff,0xaab4b4,0x33405c][weather];for(const k in BB)BB[k].color.set(tint);houseMat.color.set(tint);barnMat.color.set(tint);hills.children.forEach(m=>m.material.color.set([0xffffff,0x8a949a,0x1c2740][weather]));if(ac)rainG.gain.value=weather==1?.5:0}
 function panel(title,text,btn,fn){run=false;marches.forEach(quiet);for(const k in K)K[k]=0;$('card').innerHTML=`<h2>${title}</h2><p>${text}</p>`;const b=document.createElement('button');b.textContent=btn;b.onclick=fn;$('card').append(b);$('panel').style.display='flex'}
-let asked=false;function start(){if(c.z<3&&!c.lvl){c.lvl=1;say(lv.n[lang=='bn'?0:1])}if(touch&&!asked){asked=true;$('bT').click()}audio();$('panel').style.display='none';run=true}
+let asked=false;function start(){if(c.z<3&&!c.lvl){c.lvl=1;say(lv.n[lang=='bn'?0:1])}if(touch&&!asked){asked=true;$('bT').click();setTimeout(()=>{if(!heard)say(lang=='bn'?'কাত সেন্সর পাওয়া যায়নি, হুইল ব্যবহার করুন':'No tilt sensor, use the wheel')},2500)}audio();$('panel').style.display='none';run=true}
 const intro=()=>panel(`<img src="${$('fav').href}" alt="" width="56" height="56" style="border-radius:14px"><br>`+L().t,'',L().go,start);
 function fail(s){S.money=M.max(0,S.money-200);save();panel(s,L().mo+': ৳'+S.money,L().retry,()=>{reset();start()})}
 function win(){const pay=M.round(800+c.cg*7+weather*300+c.t*5);S.money+=pay;S.trip++;save();const cost=M.round((200-c.hp-c.fu)*4);panel(L().done+pay,L().fix+': ৳'+cost+' · '+gen(S.trip).n[lang=='bn'?0:1],L().next,()=>{S.money=M.max(0,S.money-cost);save();reset();start()})}
@@ -3800,8 +3801,11 @@ $('bC').onclick=()=>view^=1;$('bH').onclick=horn;
 function menu(){const bn=lang=='bn';panel(bn?'বিরতি':'Paused','',bn?'▶ চালান':'▶ Resume',start);for(const[t,f]of[[tilt?(bn?'📱 কাত: চালু':'📱 Tilt: on'):(bn?'📱 কাত: বন্ধ':'📱 Tilt: off'),async()=>{await $('bT').onclick();menu()}],['⟳',()=>{$('bR').onclick();menu()}],[bn?'English':'বাংলা',()=>{$('bL').onclick();menu()}]]){const b=document.createElement('button');b.textContent=t;b.onclick=f;$('card').append(b)}}
 $('bM').onclick=()=>{if(run)menu()};
 let tilt=false;const iOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform=='MacIntel'&&navigator.maxTouchPoints>1);
-addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!tilt||sx!==null||!g||g.x==null)return;const ang=(screen.orientation&&screen.orientation.angle)??window.orientation??0;
-let v=turned()||ang==90?-g.y:(ang==270||ang==-90)?g.y:g.x;if(iOS)v=-v;steer=M.abs(v)<.5?0:M.max(-1,M.min(1,(v-M.sign(v)*.5)/3.5))});
+let moved=false;
+function lean(x,y,flip){if(!tilt||sx!==null)return;const ang=(screen.orientation&&screen.orientation.angle)??window.orientation??0;let v=turned()||ang==90?-y:(ang==270||ang==-90)?y:x;if(flip)v=-v;steer=M.abs(v)<.3?0:M.max(-1,M.min(1,(v-M.sign(v)*.3)/2.5))}
+addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;moved=true;lean(g.x,g.y,iOS)});
+addEventListener('deviceorientation',e=>{if(moved||e.beta==null)return;const b=e.beta*M.PI/180,c=e.gamma*M.PI/180;moved=2;lean(-9.8*M.cos(b)*M.sin(c),9.8*M.sin(b),false);moved=false});
+let heard=0;addEventListener('devicemotion',()=>heard++);addEventListener('deviceorientation',e=>{if(e.beta!=null)heard++});
 $('bT').onclick=async()=>{if(!tilt&&window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission){try{if(await DeviceMotionEvent.requestPermission()=='denied')return}catch(e){}}tilt=!tilt;steer=0;$('bT').style.background=tilt?'var(--mile)':'';say(lang=='bn'?(tilt?'ফোন কাত করে চালান':'কাত করে চালানো বন্ধ'):(tilt?'Tilt to steer':'Tilt off'))};
 $('bR').onclick=async()=>{if(innerWidth>innerHeight&&!document.fullscreenElement){try{await document.documentElement.requestFullscreen()}catch(e){}return}rot=!rot;size()};let steer=0,rev=false,sx=null;
 $('dr').onclick=()=>{rev=!rev;$('dr').textContent=rev?'R':'D'};
